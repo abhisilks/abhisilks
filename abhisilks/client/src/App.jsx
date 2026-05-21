@@ -1,3 +1,5 @@
+// client/src/App.jsx
+// UPDATED: added /tracking/:orderId, /categories, fixed X import in ProductPage
 import React, { Suspense, lazy, useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
@@ -22,6 +24,9 @@ const ProfilePage       = lazy(() => import('./pages/ProfilePage'));
 const ReturnRequestPage = lazy(() => import('./pages/ReturnRequestPage'));
 const UnboxingPage      = lazy(() => import('./pages/UnboxingPage'));
 const About             = lazy(() => import('./pages/About'));
+// NEW pages
+const TrackingPage      = lazy(() => import('./pages/TrackingPage'));
+const CategoriesPage    = lazy(() => import('./pages/CategoriesPage'));
 
 // Admin pages (lazy)
 const AdminDashboard  = lazy(() => import('./pages/admin/AdminDashboard'));
@@ -31,6 +36,8 @@ const AdminOrders     = lazy(() => import('./pages/admin/AdminOrders'));
 const AdminSettings   = lazy(() => import('./pages/admin/AdminSettings'));
 const AdminReturns    = lazy(() => import('./pages/admin/AdminReturns'));
 const AdminSlides     = lazy(() => import('./pages/admin/AdminSlides'));
+const AdminWeavers    = lazy(() => import('./pages/admin/AdminWeavers'));
+const AdminMedia      = lazy(() => import('./pages/admin/AdminMedia'));
 
 const PageLoader = () => (
   <div className="min-h-screen flex flex-col items-center justify-center bg-silk-cream gap-4">
@@ -49,16 +56,11 @@ const AdminPage = ({ children }) => (
   </AdminRoute>
 );
 
-/**
- * AppInner: uses AuthContext to decide whether to show TermsModal.
- * Wrapped inside AuthProvider so useAuth() works.
- */
 function AppInner() {
   const { user, loading } = useAuth();
-  const [showTerms, setShowTerms] = useState(false);
+  const [showTerms, setShowTerms]   = useState(false);
   const [termsChecked, setTermsChecked] = useState(false);
-  const [showIntro, setShowIntro] = useState(() => {
-    // Show intro only once per browser session
+  const [showIntro, setShowIntro]   = useState(() => {
     if (typeof window === 'undefined') return false;
     if (localStorage.getItem('abhisilks_intro_shown')) return false;
     localStorage.setItem('abhisilks_intro_shown', '1');
@@ -67,12 +69,9 @@ function AppInner() {
 
   useEffect(() => {
     if (loading) return;
-    // Show terms if user is logged in and hasn't accepted, OR for new visitors
     const localAccepted = localStorage.getItem('abhisilks_terms_accepted');
     if (!localAccepted) {
-      if (!user || !user.acceptedTerms) {
-        setShowTerms(true);
-      }
+      if (!user || !user.acceptedTerms) setShowTerms(true);
     }
     setTermsChecked(true);
   }, [user, loading]);
@@ -82,7 +81,6 @@ function AppInner() {
     setShowTerms(false);
   };
 
-  // Don't render app until we know whether to show terms
   if (loading || !termsChecked) return <PageLoader />;
 
   return (
@@ -92,7 +90,7 @@ function AppInner() {
       <NotificationToast />
       <Suspense fallback={<PageLoader />}>
         <Routes>
-          {/* ── Storefront ────────────────────────── */}
+          {/* ── Storefront ────────────────────── */}
           <Route path="/"                    element={<Home />} />
           <Route path="/about"               element={<About />} />
           <Route path="/login"               element={<AuthPage />} />
@@ -102,8 +100,11 @@ function AppInner() {
           <Route path="/profile"             element={<ProfilePage />} />
           <Route path="/return/:orderId"     element={<ReturnRequestPage />} />
           <Route path="/unboxing/:orderId"   element={<UnboxingPage />} />
+          {/* NEW */}
+          <Route path="/tracking/:orderId"   element={<TrackingPage />} />
+          <Route path="/categories"          element={<CategoriesPage />} />
 
-          {/* ── Admin Panel (/admin/*) ─────────────── */}
+          {/* ── Admin Panel (/admin/*) ─────────── */}
           <Route path="/admin"               element={<AdminPage><AdminDashboard /></AdminPage>} />
           <Route path="/admin/products"      element={<AdminPage><AdminProducts /></AdminPage>} />
           <Route path="/admin/categories"    element={<AdminPage><AdminCategories /></AdminPage>} />
@@ -111,8 +112,11 @@ function AppInner() {
           <Route path="/admin/returns"       element={<AdminPage><AdminReturns /></AdminPage>} />
           <Route path="/admin/settings"      element={<AdminPage><AdminSettings /></AdminPage>} />
           <Route path="/admin/slides"        element={<AdminPage><AdminSlides /></AdminPage>} />
+          {/* NEW admin pages */}
+          <Route path="/admin/weavers"       element={<AdminPage><AdminWeavers /></AdminPage>} />
+          <Route path="/admin/media"         element={<AdminPage><AdminMedia /></AdminPage>} />
 
-          {/* ── Catch-all ─────────────────────────── */}
+          {/* ── Catch-all ─────────────────────── */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
