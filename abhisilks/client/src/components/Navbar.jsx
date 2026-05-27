@@ -1,19 +1,29 @@
+// client/src/components/Navbar.jsx
+// FIXES:
+//   1. Categories no longer push "About" off the navbar
+//   2. My Orders link goes to /profile?tab=orders not just /profile
+//   3. Wishlist works on mobile (opens drawer not profile)
+//   4. Max 4 categories shown in nav, rest in dropdown
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ShoppingBag, Search, User, Menu, X, LogOut,
-  LayoutDashboard, ChevronDown, Heart, UserCircle, Package, Info
+  LayoutDashboard, ChevronDown, Heart, UserCircle,
+  Package, Info, Grid3X3
 } from 'lucide-react';
-import { useCart } from '../context/CartContext';
+import { useCart }     from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
-import { useAuth } from '../context/AuthContext';
-import AbhiSilksLogo from './AbhiSilksLogo';
+import { useAuth }     from '../context/AuthContext';
+import AbhiSilksLogo   from './AbhiSilksLogo';
 import API from '../api/axios';
 
+// Max categories shown inline in navbar (keeps About always visible)
+const MAX_NAV_CATS = 4;
+
 export default function Navbar({ onSearchChange, onCategorySelect, searchQuery }) {
-  const { totalItems, setIsOpen: openCart }       = useCart();
+  const { totalItems, setIsOpen: openCart }           = useCart();
   const { items: wishItems, setIsOpen: openWishlist } = useWishlist();
-  const { user, logout, isAdmin }                 = useAuth();
+  const { user, logout, isAdmin }                     = useAuth();
   const navigate = useNavigate();
 
   const [scrolled, setScrolled]       = useState(false);
@@ -24,10 +34,9 @@ export default function Navbar({ onSearchChange, onCategorySelect, searchQuery }
   const [categories, setCategories]   = useState([]);
   const searchRef = useRef(null);
 
-  // Fetch categories from API (no hardcoding)
   useEffect(() => {
     API.get('/categories')
-      .then(({ data }) => setCategories(data || []))
+      .then(({ data }) => setCategories((data || []).filter(c => !c.parentId)))
       .catch(() => setCategories([]));
   }, []);
 
@@ -73,6 +82,10 @@ export default function Navbar({ onSearchChange, onCategorySelect, searchQuery }
 
   const closeAll = () => { setUserMenu(false); setMobileOpen(false); };
 
+  // Split categories: first MAX_NAV_CATS inline, rest in "More" dropdown
+  const inlineCats  = categories.slice(0, MAX_NAV_CATS);
+  const moreCats    = categories.slice(MAX_NAV_CATS);
+
   return (
     <>
       {/* Rainbow announcement bar */}
@@ -81,7 +94,7 @@ export default function Navbar({ onSearchChange, onCategorySelect, searchQuery }
         <a href="tel:+919440777070" className="underline underline-offset-2 hover:text-white/80">
           +91 94407 77070
         </a>
-        &nbsp;·&nbsp; 100% Authentic GI-Tagged Handlooms &nbsp;·&nbsp; COD Available ✦
+        &nbsp;·&nbsp; 100% Authentic GI-Tagged Handlooms ✦
       </div>
 
       <nav className={`sticky top-0 z-50 transition-all duration-300 border-b border-gray-100 ${
@@ -95,29 +108,44 @@ export default function Navbar({ onSearchChange, onCategorySelect, searchQuery }
               <AbhiSilksLogo size="md" />
             </Link>
 
-            {/* Desktop category nav */}
+            {/* Desktop nav — fixed layout so About never gets pushed off */}
             <div className="hidden lg:flex items-center gap-0.5 flex-1 justify-center">
-              {categories.slice(0, 5).map(cat => (
-                <button key={cat._id || cat.name} onClick={() => handleCategoryClick(cat.name)}
+              {/* Inline categories (max 4) */}
+              {inlineCats.map(cat => (
+                <button key={cat._id || cat.name}
+                  onClick={() => handleCategoryClick(cat.name)}
                   className="text-xs font-medium text-charcoal-800 hover:text-brand-blue px-2.5 py-1.5 rounded-lg hover:bg-blue-50 transition-colors whitespace-nowrap">
+                  {cat.emoji && <span className="mr-1">{cat.emoji}</span>}
                   {cat.name}
                 </button>
               ))}
-              {categories.length > 5 && (
+
+              {/* More dropdown — only if > MAX_NAV_CATS categories */}
+              {moreCats.length > 0 && (
                 <div className="relative group">
                   <button className="text-xs font-medium text-charcoal-800 hover:text-brand-blue px-2.5 py-1.5 rounded-lg hover:bg-blue-50 flex items-center gap-1 transition-colors">
                     More <ChevronDown className="w-3 h-3" />
                   </button>
                   <div className="absolute top-full left-0 mt-1 bg-white rounded-xl shadow-card-lg border border-gray-100 w-44 py-1.5 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50">
-                    {categories.slice(5).map(cat => (
-                      <button key={cat._id || cat.name} onClick={() => handleCategoryClick(cat.name)}
+                    {moreCats.map(cat => (
+                      <button key={cat._id || cat.name}
+                        onClick={() => handleCategoryClick(cat.name)}
                         className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-silk-warm hover:text-brand-blue transition-colors">
+                        {cat.emoji && <span className="mr-1">{cat.emoji}</span>}
                         {cat.name}
                       </button>
                     ))}
                   </div>
                 </div>
               )}
+
+              {/* All Categories link */}
+              <Link to="/categories"
+                className="text-xs font-medium text-charcoal-800 hover:text-brand-blue px-2.5 py-1.5 rounded-lg hover:bg-blue-50 flex items-center gap-1 transition-colors whitespace-nowrap">
+                <Grid3X3 className="w-3 h-3" /> All
+              </Link>
+
+              {/* About — always visible, never pushed off */}
               <Link to="/about"
                 className="text-xs font-medium text-charcoal-800 hover:text-brand-blue px-2.5 py-1.5 rounded-lg hover:bg-blue-50 flex items-center gap-1 transition-colors whitespace-nowrap">
                 <Info className="w-3 h-3" /> About
@@ -133,7 +161,7 @@ export default function Navbar({ onSearchChange, onCategorySelect, searchQuery }
                 {searchOpen ? <X className="w-4 h-4" /> : <Search className="w-4 h-4" />}
               </button>
 
-              {/* Wishlist */}
+              {/* Wishlist — opens drawer */}
               <button onClick={() => openWishlist(true)}
                 className="relative w-9 h-9 hidden sm:flex items-center justify-center rounded-full hover:bg-gray-100 text-gray-500 transition-colors">
                 <Heart className={`w-4 h-4 ${wishItems.length > 0 ? 'fill-pink-500 text-pink-500' : ''}`} />
@@ -149,7 +177,6 @@ export default function Navbar({ onSearchChange, onCategorySelect, searchQuery }
                 <div className="relative">
                   <button onClick={() => setUserMenu(p => !p)}
                     className="flex items-center gap-1.5 px-2 py-1.5 rounded-xl hover:bg-gray-100 transition-colors">
-                    {/* Avatar — show Google picture if available */}
                     {user.avatar ? (
                       <img src={user.avatar} alt={user.name}
                         className="w-7 h-7 rounded-full object-cover ring-2 ring-white shadow-sm shrink-0" />
@@ -165,10 +192,8 @@ export default function Navbar({ onSearchChange, onCategorySelect, searchQuery }
                     <ChevronDown className="w-3 h-3 text-gray-400" />
                   </button>
 
-                  {/* Dropdown */}
                   {userMenu && (
                     <div className="absolute right-0 top-full mt-1.5 bg-white rounded-2xl shadow-card-lg border border-gray-100 w-56 py-2 z-50 animate-fade-in">
-                      {/* User info */}
                       <div className="px-4 py-3 border-b border-gray-100 mb-1">
                         <div className="flex items-center gap-2.5">
                           {user.avatar ? (
@@ -186,21 +211,17 @@ export default function Navbar({ onSearchChange, onCategorySelect, searchQuery }
                         </div>
                       </div>
 
-                      {/* My Profile */}
                       <Link to="/profile" onClick={closeAll}
                         className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-charcoal-700 hover:bg-silk-warm transition-colors">
                         <UserCircle className="w-4 h-4 text-brand-blue" /> My Profile
                       </Link>
 
-                      {/* My Orders */}
-                      <Link to="/profile" onClick={() => { closeAll(); setTimeout(() => {
-                        // trigger orders tab — handled via URL state in next version
-                      }, 100); }}
+                      {/* FIX: My Orders navigates to profile with orders tab */}
+                      <Link to="/profile?tab=orders" onClick={closeAll}
                         className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-charcoal-700 hover:bg-silk-warm transition-colors">
                         <Package className="w-4 h-4 text-brand-green" /> My Orders
                       </Link>
 
-                      {/* Admin Dashboard */}
                       {isAdmin && (
                         <Link to="/admin" onClick={closeAll}
                           className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-brand-indigo hover:bg-indigo-50 transition-colors">
@@ -257,7 +278,7 @@ export default function Navbar({ onSearchChange, onCategorySelect, searchQuery }
                   value={localSearch}
                   onChange={handleSearchInput}
                   onKeyDown={handleSearchSubmit}
-                  placeholder="Search sarees by name, category, colour, fabric…"
+                  placeholder="Search sarees by name, category, fabric…"
                   className="w-full pl-11 pr-10 py-3 rounded-xl text-sm border-2 focus:outline-none bg-silk-warm transition-all"
                   style={{ borderColor: '#0071BC' }}
                 />
@@ -268,16 +289,15 @@ export default function Navbar({ onSearchChange, onCategorySelect, searchQuery }
                   </button>
                 )}
               </div>
-              <p className="text-xs text-gray-400 mt-1.5 ml-1">Press Enter to search · Results update live</p>
+              <p className="text-xs text-gray-400 mt-1.5 ml-1">Press Enter to search</p>
             </div>
           )}
         </div>
 
-        {/* ── Mobile Menu ─────────────────────────────────────────────── */}
+        {/* Mobile Menu */}
         {mobileOpen && (
           <div className="lg:hidden bg-white border-t border-gray-100 px-4 py-4 animate-fade-in space-y-4">
 
-            {/* Mobile search */}
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
               <input type="text" value={localSearch}
@@ -287,32 +307,32 @@ export default function Navbar({ onSearchChange, onCategorySelect, searchQuery }
                 className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-blue bg-silk-warm" />
             </div>
 
-            {/* Collections */}
             <div>
               <p className="text-xs font-black text-gray-400 uppercase tracking-widest px-1 mb-2">Collections</p>
-              {categories.length === 0 ? (
-                <p className="text-xs text-gray-400 px-1">Loading categories…</p>
-              ) : (
-                <div className="grid grid-cols-2 gap-1">
-                  {categories.map(cat => (
-                    <button key={cat._id || cat.name} onClick={() => handleCategoryClick(cat.name)}
-                      className="text-left px-3 py-2 text-sm font-medium text-charcoal-800 hover:bg-silk-warm hover:text-brand-blue rounded-lg transition-colors">
-                      {cat.emoji || ''} {cat.name}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <Link to="/about" onClick={closeAll}
-                className="flex items-center gap-2 mt-1 px-3 py-2 text-sm font-medium text-charcoal-800 hover:bg-silk-warm hover:text-brand-blue rounded-lg transition-colors">
-                <Info className="w-4 h-4" /> About AbhiSilks
-              </Link>
+              <div className="grid grid-cols-2 gap-1">
+                {categories.map(cat => (
+                  <button key={cat._id || cat.name}
+                    onClick={() => handleCategoryClick(cat.name)}
+                    className="text-left px-3 py-2 text-sm font-medium text-charcoal-800 hover:bg-silk-warm hover:text-brand-blue rounded-lg transition-colors">
+                    {cat.emoji || ''} {cat.name}
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-1 mt-1">
+                <Link to="/categories" onClick={closeAll}
+                  className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-charcoal-800 hover:bg-silk-warm hover:text-brand-blue rounded-lg transition-colors">
+                  <Grid3X3 className="w-4 h-4" /> All Categories
+                </Link>
+                <Link to="/about" onClick={closeAll}
+                  className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-charcoal-800 hover:bg-silk-warm hover:text-brand-blue rounded-lg transition-colors">
+                  <Info className="w-4 h-4" /> About
+                </Link>
+              </div>
             </div>
 
-            {/* User section */}
             <div className="border-t border-gray-100 pt-3 space-y-1">
               {user ? (
                 <>
-                  {/* User info card */}
                   <div className="flex items-center gap-3 px-3 py-2.5 bg-silk-warm rounded-xl mb-2">
                     {user.avatar ? (
                       <img src={user.avatar} alt="" className="w-10 h-10 rounded-full object-cover shrink-0" />
@@ -328,26 +348,24 @@ export default function Navbar({ onSearchChange, onCategorySelect, searchQuery }
                     </div>
                   </div>
 
-                  {/* Profile link */}
                   <Link to="/profile" onClick={closeAll}
                     className="flex items-center gap-3 px-3 py-2.5 text-sm font-semibold text-charcoal-700 hover:bg-silk-warm rounded-xl transition-colors">
                     <UserCircle className="w-4 h-4 text-brand-blue" /> My Profile
                   </Link>
 
-                  {/* My Orders */}
-                  <Link to="/profile" onClick={closeAll}
+                  {/* FIX: My Orders opens orders tab */}
+                  <Link to="/profile?tab=orders" onClick={closeAll}
                     className="flex items-center gap-3 px-3 py-2.5 text-sm font-semibold text-charcoal-700 hover:bg-silk-warm rounded-xl transition-colors">
                     <Package className="w-4 h-4 text-brand-green" /> My Orders
                   </Link>
 
-                  {/* Wishlist (mobile) */}
+                  {/* FIX: Wishlist opens drawer properly on mobile */}
                   <button onClick={() => { openWishlist(true); closeAll(); }}
                     className="flex items-center gap-3 px-3 py-2.5 text-sm font-semibold text-charcoal-700 hover:bg-silk-warm rounded-xl transition-colors w-full">
                     <Heart className={`w-4 h-4 ${wishItems.length > 0 ? 'fill-pink-500 text-pink-500' : 'text-gray-400'}`} />
                     Wishlist {wishItems.length > 0 && `(${wishItems.length})`}
                   </button>
 
-                  {/* Admin */}
                   {isAdmin && (
                     <Link to="/admin" onClick={closeAll}
                       className="flex items-center gap-3 px-3 py-2.5 text-sm font-semibold text-brand-indigo hover:bg-indigo-50 rounded-xl transition-colors">
@@ -355,7 +373,6 @@ export default function Navbar({ onSearchChange, onCategorySelect, searchQuery }
                     </Link>
                   )}
 
-                  {/* Sign out */}
                   <button onClick={handleLogout}
                     className="flex items-center gap-3 px-3 py-2.5 text-sm font-semibold text-brand-red hover:bg-red-50 rounded-xl w-full transition-colors">
                     <LogOut className="w-4 h-4" /> Sign Out
@@ -373,7 +390,6 @@ export default function Navbar({ onSearchChange, onCategorySelect, searchQuery }
         )}
       </nav>
 
-      {/* Backdrop */}
       {(userMenu || mobileOpen) && (
         <div className="fixed inset-0 z-40" onClick={closeAll} />
       )}
