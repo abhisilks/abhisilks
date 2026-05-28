@@ -1,3 +1,4 @@
+import resolveUrl from '../utils/imageUrl';
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -292,7 +293,7 @@ export default function ProfilePage() {
                       {order.items?.slice(0,4).map((item,i) => (
                         <div key={i} className="flex items-center gap-2 bg-silk-warm rounded-xl px-3 py-2 shrink-0 border border-gray-100">
                           {item.imageUrl && (
-                            <img src={item.imageUrl} alt="" className="w-8 h-10 object-cover rounded-lg shrink-0"
+                            <img src={resolveUrl(item.imageUrl)} alt="" className="w-8 h-10 object-cover rounded-lg shrink-0"
                               onError={e=>{e.target.style.display='none'}} />
                           )}
                           <div>
