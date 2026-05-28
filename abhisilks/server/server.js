@@ -65,8 +65,7 @@ if (!IS_DEV) {
 }
 
 // ── Static Uploads ────────────────────────────────────────────────────────────
-const { UPLOADS_DIR } = require('./middleware/upload');
-app.use('/uploads', express.static(UPLOADS_DIR));
+const {} = require('./middleware/upload');
 
 // ── General Rate Limiter ──────────────────────────────────────────────────────
 const { apiLimiter } = require('./middleware/rateLimiter');
