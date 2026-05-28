@@ -65,7 +65,7 @@ export default function WishlistDrawer() {
             return (
               <div key={item._id} className="flex gap-3 p-3 bg-silk-warm rounded-2xl border border-gray-100">
                 <div className="w-20 h-24 rounded-xl overflow-hidden shrink-0 bg-gray-100">
-                  <img src={item.imageUrl} alt={item.title} className="w-full h-full object-cover"
+                  <img src={resolveUrl(item.imageUrl)} alt={item.title} className="w-full h-full object-cover"
                     onError={e => { e.target.src = 'https://placehold.co/80x96/EC008C/fff?text=Saree'; }} />
                 </div>
                 <div className="flex-1 min-w-0">
