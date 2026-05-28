@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShoppingBag, Heart, Star, Tag } from 'lucide-react';
-import { useCart } from '../context/CartContext';
+import { useCart }     from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
-import { useAuth } from '../context/AuthContext';
-import { useToast } from '../context/ToastContext';
+import { useAuth }     from '../context/AuthContext';
+import { useToast }    from '../context/ToastContext';
+import resolveUrl      from '../utils/imageUrl';
 
 const CATEGORY_COLORS = {
   'Kanjivaram':'#E8272A','Banarasi':'#F47920','Chanderi':'#FFC20E',
@@ -13,25 +14,25 @@ const CATEGORY_COLORS = {
 };
 
 export default function ProductCard({ product }) {
-  const navigate  = useNavigate();
+  const navigate    = useNavigate();
   const { addItem } = useCart();
   const { toggle, isWishlisted, setIsOpen: openWishlist } = useWishlist();
   const { user }    = useAuth();
   const { addToast } = useToast();
   const [adding, setAdding] = useState(false);
 
-  const discount  = product.originalPrice > product.price
+  const discount   = product.originalPrice > product.price
     ? Math.round((1 - product.price / product.originalPrice) * 100) : 0;
-  const catColor  = CATEGORY_COLORS[product.category] || '#8B2FC9';
+  const catColor   = CATEGORY_COLORS[product.category] || '#8B2FC9';
   const wishlisted = isWishlisted(product._id);
+
+  // Resolve image URL — handles /uploads/... paths from server
+  const imgSrc = resolveUrl(product.imageUrl);
+  const placeholder = `https://placehold.co/300x400/${catColor.replace('#','')}/fff?text=${encodeURIComponent(product.category)}`;
 
   const requireAuth = (e) => {
     if (e) e.stopPropagation();
-    if (!user) {
-      addToast('Please sign in to continue', 'warning');
-      navigate('/login');
-      return false;
-    }
+    if (!user) { addToast('Please sign in to continue', 'warning'); navigate('/login'); return false; }
     return true;
   };
 
@@ -49,12 +50,8 @@ export default function ProductCard({ product }) {
     e.stopPropagation();
     if (!requireAuth(e)) return;
     toggle(product);
-    if (!wishlisted) {
-      addToast('Added to wishlist ❤️', 'success');
-      setTimeout(() => openWishlist(true), 400);
-    } else {
-      addToast('Removed from wishlist', 'info');
-    }
+    if (!wishlisted) { addToast('Added to wishlist ❤️', 'success'); setTimeout(() => openWishlist(true), 400); }
+    else             { addToast('Removed from wishlist', 'info'); }
   };
 
   return (
@@ -63,9 +60,13 @@ export default function ProductCard({ product }) {
 
       {/* Image */}
       <div className="product-img-wrap relative bg-silk-warm" style={{ aspectRatio: '3/4' }}>
-        <img src={product.imageUrl} alt={product.title} loading="lazy"
+        <img
+          src={imgSrc || placeholder}
+          alt={product.title}
+          loading="lazy"
           className="w-full h-full object-cover"
-          onError={e => { e.target.src = `https://placehold.co/300x400/${catColor.replace('#','')}/fff?text=${encodeURIComponent(product.category)}`; }} />
+          onError={e => { e.target.onerror = null; e.target.src = placeholder; }}
+        />
 
         {/* Badges */}
         <div className="absolute top-2.5 left-2.5 flex flex-col gap-1.5">
@@ -105,8 +106,8 @@ export default function ProductCard({ product }) {
       <div className="p-3.5 flex flex-col gap-1.5 flex-1">
         <div className="flex items-center gap-1.5">
           <span className="badge text-white text-[10px]" style={{ background: catColor }}>{product.category}</span>
-          {product.origin && (
-            <span className="text-[10px] text-gray-400 truncate">{product.origin.split(',').slice(-1)[0]?.trim()}</span>
+          {product.subCategory && (
+            <span className="text-[10px] text-brand-violet font-semibold truncate">{product.subCategory}</span>
           )}
         </div>
 
