@@ -4,6 +4,7 @@
 //  2. Zoom modal now supports pinch-to-zoom on mobile
 //  3. Delivery estimate widget added (pincode input)
 //  4. Image loading skeleton to reduce perceived load time
+import resolveUrl from '../utils/imageUrl';
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
@@ -277,7 +278,7 @@ export default function ProductPage() {
   );
   if (!product) return null;
 
-  const images   = [product.imageUrl, ...(product.images || [])].filter(Boolean);
+  const images   = [product.imageUrl, ...(product.images || [])].filter(Boolean).map(resolveUrl);
   const discount = product.originalPrice > product.price
     ? Math.round((1 - product.price / product.originalPrice) * 100) : 0;
   const catColor  = CATEGORY_COLORS[product.category] || '#8B2FC9';
@@ -486,7 +487,7 @@ export default function ProductPage() {
                 <div key={p._id} onClick={() => navigate(`/product/${p._id}`)}
                   className="card card-hover cursor-pointer overflow-hidden">
                   <div className="aspect-[3/4] overflow-hidden">
-                    <img src={p.imageUrl} alt={p.title}
+                    <img src={resolveUrl(p.imageUrl)} alt={p.title}
                       className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
                       onError={e => { e.target.src = `https://placehold.co/300x400/${catColor.replace('#','')}/fff?text=Saree`; }} />
                   </div>
