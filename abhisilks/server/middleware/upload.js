@@ -1,24 +1,37 @@
-const multer = require('multer');
-const path   = require('path');
-const fs     = require('fs');
+const multer      = require('multer');
+const { createClient } = require('@supabase/supabase-js');
 
-const UPLOADS_DIR       = path.join(__dirname, '..', 'uploads');
-const UNBOXING_DIR      = path.join(UPLOADS_DIR, 'videos', 'unboxing');
-const RETURN_VIDEOS_DIR = path.join(UPLOADS_DIR, 'videos', 'returns');
-const SLIDES_DIR        = path.join(UPLOADS_DIR, 'slides');
-const PRODUCTS_DIR      = path.join(UPLOADS_DIR, 'products');
-const CATEGORIES_DIR    = path.join(UPLOADS_DIR, 'categories');
+// ── Supabase client (service role — can upload) ───────────────────────────────
+const supabase = createClient(
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_KEY
+);
 
-[UPLOADS_DIR, UNBOXING_DIR, RETURN_VIDEOS_DIR, SLIDES_DIR, PRODUCTS_DIR, CATEGORIES_DIR]
-  .forEach(d => { if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true }); });
+const BUCKET = 'abhisilks';
 
-// ── Generic image/video storage factory ──────────────────────────────────────
-const makeStorage = (dir) => multer.diskStorage({
-  destination: (req, file, cb) => cb(null, dir),
-  filename:    (req, file, cb) =>
-    cb(null, `${Date.now()}-${Math.random().toString(36).slice(2)}-${file.originalname.replace(/\s/g, '_')}`),
-});
+// ── Upload a file buffer to Supabase Storage ──────────────────────────────────
+const uploadToSupabase = async (folder, file) => {
+  const ext      = file.originalname.split('.').pop();
+  const filename = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
 
+  const { error } = await supabase.storage
+    .from(BUCKET)
+    .upload(filename, file.buffer, {
+      contentType: file.mimetype,
+      upsert:      false,
+    });
+
+  if (error) throw new Error(`Supabase upload failed: ${error.message}`);
+
+  // Return permanent public URL
+  const { data } = supabase.storage.from(BUCKET).getPublicUrl(filename);
+  return data.publicUrl;
+};
+
+// ── Use memoryStorage — we handle saving ourselves ────────────────────────────
+const memStorage = multer.memoryStorage();
+
+// ── File filter ───────────────────────────────────────────────────────────────
 const anyImageOrVideo = (req, file, cb) => {
   const allowed = [
     'image/jpeg','image/jpg','image/png','image/webp','image/gif',
@@ -29,47 +42,41 @@ const anyImageOrVideo = (req, file, cb) => {
   cb(new Error('Unsupported file type: ' + file.mimetype));
 };
 
-// ── Slide media ───────────────────────────────────────────────────────────────
+const videoOnly = (req, file, cb) => {
+  if (!['video/webm', 'video/mp4'].includes(file.mimetype))
+    return cb(new Error('Only WebM/MP4 videos accepted'));
+  cb(null, true);
+};
+
+// ── Multer instances (memoryStorage — no disk) ────────────────────────────────
 const slideUpload = multer({
-  storage:    makeStorage(SLIDES_DIR),
+  storage:    memStorage,
   limits:     { fileSize: 50 * 1024 * 1024 },
   fileFilter: anyImageOrVideo,
 });
 
-// ── Product media ─────────────────────────────────────────────────────────────
 const productUpload = multer({
-  storage:    makeStorage(PRODUCTS_DIR),
+  storage:    memStorage,
   limits:     { fileSize: 20 * 1024 * 1024 },
   fileFilter: anyImageOrVideo,
 });
 
-// ── Category icon ─────────────────────────────────────────────────────────────
 const categoryUpload = multer({
-  storage:    makeStorage(CATEGORIES_DIR),
+  storage:    memStorage,
   limits:     { fileSize: 10 * 1024 * 1024 },
   fileFilter: anyImageOrVideo,
 });
 
-// ── Unboxing video ────────────────────────────────────────────────────────────
 const unboxingUpload = multer({
-  storage:    makeStorage(UNBOXING_DIR),
+  storage:    memStorage,
   limits:     { fileSize: 200 * 1024 * 1024 },
-  fileFilter: (req, file, cb) => {
-    if (!['video/webm', 'video/mp4'].includes(file.mimetype))
-      return cb(new Error('Only WebM/MP4 videos accepted'));
-    cb(null, true);
-  },
+  fileFilter: videoOnly,
 });
 
-// ── Return condition video ────────────────────────────────────────────────────
 const returnVideoUpload = multer({
-  storage:    makeStorage(RETURN_VIDEOS_DIR),
+  storage:    memStorage,
   limits:     { fileSize: 200 * 1024 * 1024 },
-  fileFilter: (req, file, cb) => {
-    if (!['video/webm', 'video/mp4'].includes(file.mimetype))
-      return cb(new Error('Only WebM/MP4 videos accepted'));
-    cb(null, true);
-  },
+  fileFilter: videoOnly,
 });
 
 module.exports = {
@@ -78,5 +85,5 @@ module.exports = {
   categoryUpload,
   unboxingUpload,
   returnVideoUpload,
-  UPLOADS_DIR,
+  uploadToSupabase,   // ← exported so controllers can call it
 };
