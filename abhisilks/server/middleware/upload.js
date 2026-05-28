@@ -1,37 +1,23 @@
-const multer      = require('multer');
-const { createClient } = require('@supabase/supabase-js');
+const multer = require('multer');
+const cloudinary = require('cloudinary').v2;
+const { CloudinaryStorage } = require('multer-storage-cloudinary');
 
-// ── Supabase client (service role — can upload) ───────────────────────────────
-const supabase = createClient(
-  process.env.SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_KEY
-);
+cloudinary.config({
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key:    process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET,
+});
 
-const BUCKET = 'abhisilks';
+const makeStorage = (folder) =>
+  new CloudinaryStorage({
+    cloudinary,
+    params: async (req, file) => ({
+      folder:        `abhisilks/${folder}`,
+      resource_type: file.mimetype.startsWith('video/') ? 'video' : 'image',
+      public_id:     `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    }),
+  });
 
-// ── Upload a file buffer to Supabase Storage ──────────────────────────────────
-const uploadToSupabase = async (folder, file) => {
-  const ext      = file.originalname.split('.').pop();
-  const filename = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-
-  const { error } = await supabase.storage
-    .from(BUCKET)
-    .upload(filename, file.buffer, {
-      contentType: file.mimetype,
-      upsert:      false,
-    });
-
-  if (error) throw new Error(`Supabase upload failed: ${error.message}`);
-
-  // Return permanent public URL
-  const { data } = supabase.storage.from(BUCKET).getPublicUrl(filename);
-  return data.publicUrl;
-};
-
-// ── Use memoryStorage — we handle saving ourselves ────────────────────────────
-const memStorage = multer.memoryStorage();
-
-// ── File filter ───────────────────────────────────────────────────────────────
 const anyImageOrVideo = (req, file, cb) => {
   const allowed = [
     'image/jpeg','image/jpg','image/png','image/webp','image/gif',
@@ -48,36 +34,11 @@ const videoOnly = (req, file, cb) => {
   cb(null, true);
 };
 
-// ── Multer instances (memoryStorage — no disk) ────────────────────────────────
-const slideUpload = multer({
-  storage:    memStorage,
-  limits:     { fileSize: 50 * 1024 * 1024 },
-  fileFilter: anyImageOrVideo,
-});
-
-const productUpload = multer({
-  storage:    memStorage,
-  limits:     { fileSize: 20 * 1024 * 1024 },
-  fileFilter: anyImageOrVideo,
-});
-
-const categoryUpload = multer({
-  storage:    memStorage,
-  limits:     { fileSize: 10 * 1024 * 1024 },
-  fileFilter: anyImageOrVideo,
-});
-
-const unboxingUpload = multer({
-  storage:    memStorage,
-  limits:     { fileSize: 200 * 1024 * 1024 },
-  fileFilter: videoOnly,
-});
-
-const returnVideoUpload = multer({
-  storage:    memStorage,
-  limits:     { fileSize: 200 * 1024 * 1024 },
-  fileFilter: videoOnly,
-});
+const slideUpload       = multer({ storage: makeStorage('slides'),     limits: { fileSize: 50  * 1024 * 1024 }, fileFilter: anyImageOrVideo });
+const productUpload     = multer({ storage: makeStorage('products'),   limits: { fileSize: 20  * 1024 * 1024 }, fileFilter: anyImageOrVideo });
+const categoryUpload    = multer({ storage: makeStorage('categories'), limits: { fileSize: 10  * 1024 * 1024 }, fileFilter: anyImageOrVideo });
+const unboxingUpload    = multer({ storage: makeStorage('unboxing'),   limits: { fileSize: 200 * 1024 * 1024 }, fileFilter: videoOnly });
+const returnVideoUpload = multer({ storage: makeStorage('returns'),    limits: { fileSize: 200 * 1024 * 1024 }, fileFilter: videoOnly });
 
 module.exports = {
   slideUpload,
@@ -85,5 +46,4 @@ module.exports = {
   categoryUpload,
   unboxingUpload,
   returnVideoUpload,
-  uploadToSupabase,   // ← exported so controllers can call it
 };
