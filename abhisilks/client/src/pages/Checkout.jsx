@@ -5,6 +5,7 @@
 //   3. Price displayed as ₹1k / ₹1.5L format
 //   4. Shipping charge not double-added
 //   5. Razorpay modal for all payments
+import resolveUrl from '../utils/imageUrl';
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -314,7 +315,7 @@ export default function Checkout() {
                     {items.map(item => (
                       <div key={item._id}
                         className="flex gap-3 p-3.5 bg-silk-warm rounded-2xl border border-gray-100">
-                        <img src={item.imageUrl} alt={item.title}
+                        <img src={resolveUrl(item.imageUrl)} alt={item.title}
                           className="w-14 h-18 sm:w-16 sm:h-20 object-cover rounded-xl shrink-0"
                           onError={e => { e.target.src='https://placehold.co/64x80/E8272A/fff?text=Saree'; }} />
                         <div className="flex-1 min-w-0">
