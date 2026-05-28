@@ -1,12 +1,12 @@
 const Product = require('../models/Product');
 
-const toUrl = (filename) => `/uploads/products/${filename}`;
+// Cloudinary gives full https:// URL in req.file.path — no manual path building needed
 
 // POST /api/products/upload-image
 const uploadProductImage = async (req, res, next) => {
   try {
     if (!req.file) return res.status(400).json({ message: 'No file received' });
-    const imageUrl = toUrl(req.file.filename);
+    const imageUrl = req.file.path;   // ← full Cloudinary https:// URL
     return res.json({ imageUrl, url: imageUrl });
   } catch (err) { next(err); }
 };
@@ -54,21 +54,23 @@ const getProductById = async (req, res, next) => {
 
 const handleFileFields = (req, body) => {
   const update = { ...body };
-  // Handle uploaded image files
+
   if (req.files) {
     if (req.files.images && req.files.images.length > 0) {
-      const urls = req.files.images.map(f => toUrl(f.filename));
+      const urls = req.files.images.map(f => f.path);   // ← f.path not f.filename
       if (!update.imageUrl) update.imageUrl = urls[0];
       update.images = [...(update.images || []), ...urls];
     }
     if (req.files.video && req.files.video.length > 0) {
-      update.videoUrl = toUrl(req.files.video[0].filename);
+      update.videoUrl = req.files.video[0].path;         // ← f.path not f.filename
     }
   }
+
   // Parse images if sent as JSON string
   if (typeof update.images === 'string') {
     try { update.images = JSON.parse(update.images); } catch { update.images = []; }
   }
+
   return update;
 };
 
