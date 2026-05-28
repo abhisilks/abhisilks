@@ -1,14 +1,12 @@
 const Slide = require('../models/Slide');
-const path  = require('path');
-const fs    = require('fs');
 
-const toUrl = (filename, folder = 'slides') => `/uploads/${folder}/${filename}`;
+// Cloudinary gives full https:// URL in req.file.path — no manual path building needed
 
 // POST /api/slides/upload  — dedicated upload endpoint
 const uploadSlideImage = async (req, res, next) => {
   try {
     if (!req.file) return res.status(400).json({ message: 'No file received' });
-    const imageUrl = toUrl(req.file.filename);
+    const imageUrl = req.file.path;   // ← full Cloudinary https:// URL
     return res.json({ imageUrl, url: imageUrl, path: imageUrl });
   } catch (err) { next(err); }
 };
@@ -33,13 +31,13 @@ const createSlide = async (req, res, next) => {
     const count     = await Slide.countDocuments();
     const slideData = { ...req.body, order: count };
 
-    // Handle multiple uploaded files
+    // Handle multiple uploaded files — use Cloudinary path (full URL)
     if (req.files && req.files.length > 0) {
-      const urls = req.files.map(f => toUrl(f.filename));
-      slideData.mediaUrl   = urls[0];
-      slideData.imageUrl   = urls[0];
-      slideData.mediaUrls  = urls;
-      slideData.mediaType  = req.files[0].mimetype.startsWith('video/') ? 'video' : 'image';
+      const urls = req.files.map(f => f.path);   // ← f.path not f.filename
+      slideData.mediaUrl  = urls[0];
+      slideData.imageUrl  = urls[0];
+      slideData.mediaUrls = urls;
+      slideData.mediaType = req.files[0].mimetype.startsWith('video/') ? 'video' : 'image';
     }
 
     // Parse mediaUrls if sent as JSON string
@@ -57,13 +55,15 @@ const createSlide = async (req, res, next) => {
 const updateSlide = async (req, res, next) => {
   try {
     const update = { ...req.body };
+
     if (req.files && req.files.length > 0) {
-      const urls = req.files.map(f => toUrl(f.filename));
+      const urls = req.files.map(f => f.path);   // ← f.path not f.filename
       update.mediaUrl  = urls[0];
       update.imageUrl  = urls[0];
       update.mediaUrls = urls;
       update.mediaType = req.files[0].mimetype.startsWith('video/') ? 'video' : 'image';
     }
+
     if (typeof update.mediaUrls === 'string') {
       try { update.mediaUrls = JSON.parse(update.mediaUrls); } catch {}
     }
